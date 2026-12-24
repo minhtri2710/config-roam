@@ -1,0 +1,9 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "beowulf.config",
+	"version": "0.1.0",
+	"title": "Skill search",
+	"description": "Keeps the skills list out of the prompt: agents search for skills, a clearly matching one loads by itself, and single skills can be switched off.",
+	"icon": "search",
+	"requires": ["pi.environments", "pi.harness", "pi.prompt", "pi.sessions"]
+}
