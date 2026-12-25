@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { afterEach, it } from "node:test";
 import { BACKGROUND_CONTEXT as context } from "@earendil-works/pi-roam/v1";
 import { ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import { type SessionDefaults, SessionDefaultsKind } from "@earendil-works/pi-roam/v1/sessions";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import { type PageStandIns, pageStandIns, standIn, standInValue } from "@earendil-works/pi-roam/v1/testing/page";
 import { type MakeState, useThing } from "@earendil-works/pi-roam/v1/web";
@@ -15,6 +16,7 @@ import configWeb from "../web.tsx";
 const pi = ids.workspace("pi");
 const search = ids.thing("s1", SkillSearch);
 const device = ids.thing("d1", ThisDevice);
+const defaults = ids.thing("f1", SessionDefaultsKind);
 const FOUND: Skill[] = [
 	{ name: "pdf-forms", description: "Fill in forms.", path: "/h/p/SKILL.md", source: "user", mentionOnly: false },
 	{ name: "secret", description: "Hidden.", path: "/h/s/SKILL.md", source: "user", mentionOnly: true },
@@ -23,7 +25,17 @@ const FOUND: Skill[] = [
 let page: PageStandIns | undefined;
 afterEach(() => page?.close(context));
 
-async function opened(ticks: string[]) {
+/** `start`: the place's session defaults, when it has some; `find`: what a look answers. */
+async function opened(
+	ticks: string[],
+	{
+		start,
+		find = async () => FOUND,
+	}: {
+		start?: ReturnType<typeof standInValue<SessionDefaults>>;
+		find?: (args: { folder: string }) => Promise<Skill[]>;
+	} = {},
+) {
 	const list = standInValue<boolean>(false);
 	const off = standInValue<string[]>(["gone"]);
 	page = await pageStandIns(
@@ -37,6 +49,9 @@ async function opened(ticks: string[]) {
 				things: [
 					{ thing: search, kind: SkillSearch.name, name: "Skill search", ticks },
 					{ thing: device, kind: ThisDevice.name, name: "This device", ticks: ["use"] },
+					...(start
+						? [{ thing: defaults, kind: SessionDefaultsKind.name, name: "Session defaults", ticks: ["read"] }]
+						: []),
 				],
 			},
 			serve: [
@@ -51,8 +66,16 @@ async function opened(ticks: string[]) {
 						off.set(on ? off.value.filter((name) => name !== skill) : [...off.value, skill]);
 						return null;
 					},
-					find: async () => FOUND,
+					find,
 				})),
+				...(start
+					? [
+							standIn(SessionDefaultsKind, ({ self }) => ({
+								defaults: () => start.watch(self),
+								setFields: async () => start.value,
+							})),
+						]
+					: []),
 			],
 		},
 		context,
@@ -90,6 +113,29 @@ it("lists the machine's skills with a switch each, and saves a switch and the li
 		calls.filter(({ method }) => method !== "find").map(({ args }) => args),
 		[{ skill: "pdf-forms", on: false }, { on: true }],
 	);
+	assert.deepEqual(on.errors, []);
+});
+
+it("shows no skills of the folder agents worked in before while it looks in the new one", async () => {
+	const at = (folder: string): SessionDefaults => ({
+		model: null,
+		location: { kind: "folder", location: { machine: device as never, folder: folder as never } },
+		shared: true,
+		opensWith: null,
+	});
+	const start = standInValue(at("/one"));
+	const second = Promise.withResolvers<Skill[]>();
+	const on = await opened(["read", "edit"], {
+		start,
+		find: ({ folder }) => (folder === "/one" ? Promise.resolve(FOUND) : second.promise),
+	});
+	on.render(<Shown />);
+	await row(on, /pdf-forms/);
+	start.set(at("/two"));
+	await on.screen.findByText(/Looking for skills/);
+	assert.equal(on.screen.queryByRole("switch", { name: /pdf-forms/ }), null);
+	second.resolve([{ ...FOUND[0]!, name: "other" }]);
+	await row(on, /other/);
 	assert.deepEqual(on.errors, []);
 });
 

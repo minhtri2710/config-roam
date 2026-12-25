@@ -76,7 +76,7 @@ function PlaceSkills(props: Props) {
 function Skills({ held, readOnly, where }: Props & { where: Where }) {
 	const { t } = useMessages(messages);
 	const looking = useAction(held);
-	const [found, setFound] = useState<readonly Skill[]>();
+	const [found, setFound] = useState<Place & { skills: readonly Skill[] }>();
 	const { overlap } = looking;
 	const find = held.can.read?.find;
 	const machine = where?.machine;
@@ -85,7 +85,7 @@ function Skills({ held, readOnly, where }: Props & { where: Where }) {
 		if (!find || machine === undefined || folder === undefined) return;
 		let current = true;
 		overlap((ctx) => find({ machine, folder }, ctx)).then((result) => {
-			if (current && result.kind === "done") setFound(result.value);
+			if (current && result.kind === "done") setFound({ machine, folder, skills: result.value });
 		});
 		return () => {
 			current = false;
@@ -94,11 +94,13 @@ function Skills({ held, readOnly, where }: Props & { where: Where }) {
 
 	if (where === null) return <RowNote>{t("nowhere")}</RowNote>;
 	if (looking.error !== undefined) return <ErrorLine text={looking.error} />;
-	if (found === undefined) return <RowNote>{t("reading")}</RowNote>;
+	// What another place's look found is not shown for this one.
+	if (found === undefined || found.machine !== machine || found.folder !== folder)
+		return <RowNote>{t("reading")}</RowNote>;
 	const { off } = held.data;
 	const switchSkill = readOnly ? undefined : held.can.edit?.switchSkill;
 	const rows = new Map<string, string>();
-	for (const { name, description, mentionOnly } of found)
+	for (const { name, description, mentionOnly } of found.skills)
 		if (!rows.has(name)) rows.set(name, mentionOnly ? `${t("mentionOnly")}. ${description}` : description);
 	for (const name of off) if (!rows.has(name)) rows.set(name, t("missing"));
 	if (rows.size === 0) return <RowNote>{t("none")}</RowNote>;
