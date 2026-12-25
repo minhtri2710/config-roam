@@ -66,4 +66,6 @@ it("cuts a long skill and says where the rest is", () => {
 		block,
 		/^<skill name="a" location="\/s\/a\/SKILL.md">\nReferences are relative to \/s\/a\.\n\nabc\n\[Cut here/,
 	);
+	// A character of two units is left out whole.
+	assert.match(skillBlock({ name: "a", path: "/s/a/SKILL.md" }, "ab\u{1F600}cd", 3), /\n\nab\n\[Cut here/);
 });

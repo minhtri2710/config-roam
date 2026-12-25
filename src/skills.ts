@@ -131,7 +131,10 @@ const escaped = (value: string) =>
 /** The block a skill's text reaches the agent in, cut at `max` characters. */
 export function skillBlock({ name, path }: Pick<Skill, "name" | "path">, text: string, max = Infinity): string {
 	const { body } = split(text);
-	const shown = body.length <= max ? body : `${body.slice(0, max)}\n[Cut here. Read the rest from the file.]`;
+	const shown =
+		body.length <= max
+			? body
+			: `${body.slice(0, max).replace(/[\uD800-\uDBFF]$/, "")}\n[Cut here. Read the rest from the file.]`;
 	const folder = path.replace(/[\\/][^\\/]*$/, "");
 	return `<skill name="${escaped(name)}" location="${escaped(path)}">\nReferences are relative to ${escaped(folder)}.\n\n${shown}\n</skill>`;
 }
