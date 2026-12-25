@@ -1,6 +1,6 @@
 // The look for skill files, on real folders.
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, before, it } from "node:test";
@@ -27,5 +27,43 @@ it("ends for a folder that is no full path, and for one with a separator at its 
 	assert.deepEqual(
 		found.map(({ name }) => name),
 		["build"],
+	);
+});
+
+it("goes through a folder that many links reach only once", { timeout: 30_000 }, async () => {
+	const at = join(home, "links");
+	const level = (n: number) => join(at, "levels", String(n));
+	for (let n = 0; n < 10; n++) {
+		await mkdir(level(n), { recursive: true });
+		for (const name of ["a", "b"]) await symlink(level(n + 1), join(level(n), name));
+	}
+	await skill(join(level(10), "deep/SKILL.md"), "Deep.");
+	await mkdir(join(at, ".pi"));
+	await symlink(level(0), join(at, ".pi/skills"));
+	const env = new NodeExecutionEnv({ cwd: home });
+	const list = env.listDir.bind(env);
+	let looks = 0;
+	env.listDir = (...args) => {
+		looks++;
+		return list(...args);
+	};
+	const found = await findSkills(env, home, at, context);
+	assert.deepEqual(
+		found.map(({ name }) => name),
+		["deep"],
+	);
+	assert.ok(looks < 100, `${looks} folders read`);
+});
+
+it("keeps a skill under each name its links give it, in name order", async () => {
+	const at = join(home, "names");
+	await skill(join(at, "shared/SKILL.md"), "Shared.");
+	await skill(join(at, ".pi/skills/m/inner/SKILL.md"), "Inner.");
+	await skill(join(at, ".pi/skills/top.md"), "Loose.");
+	for (const name of ["a", "z"]) await symlink(join(at, "shared"), join(at, ".pi/skills", name));
+	const found = await findSkills(new NodeExecutionEnv({ cwd: home }), home, at, context);
+	assert.deepEqual(
+		found.map(({ name }) => name),
+		["a", "inner", "skills", "z"],
 	);
 });

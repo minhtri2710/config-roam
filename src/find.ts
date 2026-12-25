@@ -7,6 +7,12 @@ import { parseSkill } from "./skills.ts";
 /** `loose`: where `.md` files without a folder count, in Pi's folders at the top, in `.agents/skills` below it. */
 type Root = { path: string; source: Skill["source"]; loose: "top" | "below" };
 
+/** A folder looked into: its skill files and the folders in it, in name order. */
+type Folder = { path: string; holds: (string | Folder)[] };
+
+const filesOf = ({ holds }: Folder): string[] =>
+	holds.flatMap((held) => (typeof held === "string" ? [held] : filesOf(held)));
+
 const ABSENT = new Set<FileError["code"]>(["not_found", "not_directory", "permission_denied"]);
 
 /** The value, `undefined` when nothing is there. A machine that can't answer throws, so it never looks empty. */
@@ -43,10 +49,10 @@ export async function findSkills(env: ExecutionEnv, home: string, folder: string
 		{ path: userAgents, source: "user", loose: "below" },
 	);
 
-	/** The skill files below `dir`; `above` are the real folders on the way, so a link back into them is not followed. */
-	async function filesIn(dir: string, loose: Root["loose"], above: readonly string[]): Promise<string[]> {
+	/** What is in `dir`, by name, a link as what it leads to, and `dir`'s real path. */
+	async function look(dir: string) {
 		const real = present(await env.canonicalPath(dir, context));
-		if (real === undefined || above.includes(real)) return [];
+		if (real === undefined) return undefined;
 		const listed = present(await env.listDir(dir, context)) ?? [];
 		const entries = await Promise.all(
 			listed
@@ -57,23 +63,41 @@ export async function findSkills(env: ExecutionEnv, home: string, folder: string
 					return { name, path, kind: target && present(await env.fileInfo(target, context))?.kind };
 				}),
 		);
-		const own = entries.find(({ name, kind }) => name === "SKILL.md" && kind === "file");
-		if (own) return [own.path];
-		const looseHere = loose === (above.length === 0 ? "top" : "below");
-		const found = await Promise.all(
-			entries.map(async ({ name, path, kind }) => {
-				if (name.startsWith(".") || name === "node_modules") return [];
-				if (kind === "directory") return filesIn(path, loose, [...above, real]);
-				return looseHere && kind === "file" && name.endsWith(".md") ? [path] : [];
-			}),
-		);
-		return found.flat();
+		return { real, entries };
+	}
+
+	/** The skill files below `root`, in name order. A real folder counts once, however many links lead to it. */
+	async function filesIn(root: string, loose: Root["loose"]): Promise<string[]> {
+		const top: Folder = { path: root, holds: [] };
+		const seen = new Set<string>();
+		for (let level = [top]; level.length > 0; ) {
+			const looseHere = loose === (level[0] === top ? "top" : "below");
+			const looks = await Promise.all(level.map(({ path }) => look(path)));
+			const next: Folder[] = [];
+			for (const [index, { holds }] of level.entries()) {
+				const looked = looks[index];
+				const own = looked?.entries.find(({ name, kind }) => name === "SKILL.md" && kind === "file");
+				if (own) holds.push(own.path);
+				if (!looked || own || seen.has(looked.real)) continue;
+				seen.add(looked.real);
+				for (const { name, path, kind } of looked.entries) {
+					if (name.startsWith(".") || name === "node_modules") continue;
+					if (kind === "directory") {
+						const below: Folder = { path, holds: [] };
+						holds.push(below);
+						next.push(below);
+					} else if (looseHere && kind === "file" && name.endsWith(".md")) holds.push(path);
+				}
+			}
+			level = next;
+		}
+		return filesOf(top);
 	}
 
 	const found = await Promise.all(
 		roots.map(async ({ path, source, loose }) =>
 			Promise.all(
-				(await filesIn(path, loose, [])).map(async (file): Promise<Skill[]> => {
+				(await filesIn(path, loose)).map(async (file): Promise<Skill[]> => {
 					const text = present(await env.readTextFile(file, context));
 					const skill = text === undefined ? undefined : parseSkill(text, file);
 					return skill === undefined ? [] : [{ ...skill, path: file, source }];

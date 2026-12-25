@@ -3,6 +3,7 @@
 ## [Unreleased]
 
 - Fixed: looking for the skills of a relative folder never ended. Such a folder is now refused.
+- Fixed: skill folders with many links to each other took very long to look through. Each is now read once.
 
 ## [0.1.0]
 
