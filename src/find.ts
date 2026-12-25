@@ -1,5 +1,5 @@
 // Finds the skills of a working folder in the folders Pi and Pi Roam read, project ones first, in name order.
-import type { Context } from "@earendil-works/pi-roam/v1";
+import { type Context, parentPath } from "@earendil-works/pi-roam/v1";
 import type { ExecutionEnv, FileError, Result } from "@earendil-works/pi-roam/v1/server";
 import type { Skill } from "../contract.ts";
 import { parseSkill } from "./skills.ts";
@@ -27,8 +27,14 @@ export async function findSkills(env: ExecutionEnv, home: string, folder: string
 	for (let at = folder; ; ) {
 		const path = await join(at, ".agents", "skills");
 		if (path !== userAgents) roots.push({ path, source: "project", loose: "below" });
-		const parent = await join(at, "..");
-		if (parent === at || present(await env.fileInfo(await join(at, ".git"), context)) !== undefined) break;
+		const parent = parentPath(at);
+		// A folder that is no full path has no parent.
+		if (
+			parent === undefined ||
+			parent === at ||
+			present(await env.fileInfo(await join(at, ".git"), context)) !== undefined
+		)
+			break;
 		at = parent;
 	}
 	roots.push(

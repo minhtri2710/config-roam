@@ -1,4 +1,4 @@
-import { defineFacet } from "@earendil-works/pi-roam/v1";
+import { defineFacet, invalid, isFullPath } from "@earendil-works/pi-roam/v1";
 import { Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import {
 	checkMachine,
@@ -38,6 +38,7 @@ export default defineFacet((host) => {
 					return null;
 				},
 				find: async ({ machine, folder }, ctx) => {
+					if (folder !== "" && !isFullPath(folder)) throw invalid("args", "The folder must be a full path.");
 					checkMachine(machine, caller, await machineAnswer(things, workspace, machine, caller, ctx));
 					const at = await reachMachine(things, machines.value, workspace, machine, ctx);
 					return at === undefined ? [] : findSkills(at.env, at.home, folder || at.home, ctx);

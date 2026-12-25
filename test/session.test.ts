@@ -192,6 +192,7 @@ it("shows a person the skills of a machine, also those switched off and those on
 		["secret", "user", true],
 	]);
 	assert.equal((await find("")).filter(({ name }) => name === "release").length, 1);
+	for (const folder of ["work/app", ".", "~/work"]) await assert.rejects(find(folder), /full path/);
 });
 
 it("gives Pi's own list back where it is disabled", async () => {
