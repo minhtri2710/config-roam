@@ -56,3 +56,5 @@ ln -sfn "$(npm root -g)/@earendil-works/pi-roam" node_modules/@earendil-works/pi
 npm run check
 npm test
 ```
+
+The page tests need Chrome or Chromium; `CHROMIUM_BIN` names one they do not find by themselves.
