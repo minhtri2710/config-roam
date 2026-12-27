@@ -41,13 +41,19 @@ function field(yaml: string, key: string): string {
 	return single ? single[1]!.replaceAll("''", "'") : value.replace(/(^|\s)#.*$/, "");
 }
 
+/** The name of a file that gives none: its folder's for a `SKILL.md`, a loose file's own. */
+function nameOf(path: string): string {
+	const [folder, file] = path.split(/[\\/]/).slice(-2);
+	return file === "SKILL.md" ? folder! : file!.replace(/\.md$/, "");
+}
+
 /** What a skill file says about itself; `undefined` without a description, as Pi leaves such a file out. */
 export function parseSkill(text: string, path: string): Omit<Skill, "path" | "source"> | undefined {
 	const { yaml } = split(text);
 	const description = field(yaml, "description");
 	if (description.trim() === "") return undefined;
 	return {
-		name: field(yaml, "name") || path.split(/[\\/]/).at(-2)!,
+		name: field(yaml, "name") || nameOf(path),
 		description,
 		mentionOnly: /^true$/i.test(field(yaml, "disable-model-invocation")),
 	};

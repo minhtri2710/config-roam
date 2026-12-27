@@ -29,7 +29,7 @@ On the machine the conversation works on:
 - project: `.pi/skills` in the working folder; `.agents/skills` there and in each folder above it, up to the git root
 - home: `~/.config/pi/skills`, `~/.pi/agent/skills`, `~/.agents/skills`
 
-The first skill of a name counts. One with `disable-model-invocation: true` loads only by `/skill:name`.
+The first skill of a name counts. A skill without a `name` has its folder's, a loose `.md` file its own. One with `disable-model-invocation: true` loads only by `/skill:name`.
 
 ## Limits
 

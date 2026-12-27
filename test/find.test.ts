@@ -64,7 +64,19 @@ it("keeps a skill under each name its links give it, in name order", async () =>
 	const found = await findSkills(new NodeExecutionEnv({ cwd: home }), home, at, context);
 	assert.deepEqual(
 		found.map(({ name }) => name),
-		["a", "inner", "skills", "z"],
+		["a", "inner", "top", "z"],
+	);
+});
+
+it("names each loose file without a name by its own file name", async () => {
+	const at = join(home, "loose");
+	await skill(join(at, ".pi/skills/one.md"), "One.");
+	await skill(join(at, ".pi/skills/two.md"), "Two.");
+	await skill(join(at, ".agents/skills/group/three.md"), "Three.");
+	const found = await findSkills(new NodeExecutionEnv({ cwd: home }), home, at, context);
+	assert.deepEqual(
+		found.map(({ name }) => name),
+		["one", "two", "three"],
 	);
 });
 

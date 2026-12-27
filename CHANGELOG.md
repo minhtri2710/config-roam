@@ -7,6 +7,7 @@
 - Fixed: the settings page showed the skills of the folder before while it looked in a new one.
 - Fixed: a long skill could be cut in the middle of a character.
 - Fixed: a link in a skills folder could make each request read a whole disk. What is read there now has limits.
+- Fixed: loose `.md` skills without a name were all called `skills`, so only one counted. Each has its file's name now.
 
 ## [0.1.0]
 
