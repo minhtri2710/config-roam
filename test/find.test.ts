@@ -68,6 +68,24 @@ it("keeps a skill under each name its links give it, in name order", async () =>
 	);
 });
 
+it("takes the skills of the home folder itself as home ones, and those of a folder below as a project's", async () => {
+	const own = join(home, "person");
+	await skill(join(own, ".pi/skills/a.md"), "A.");
+	await skill(join(own, ".agents/skills/b/SKILL.md"), "B.");
+	await skill(join(own, "app/.pi/skills/c.md"), "C.");
+	const env = new NodeExecutionEnv({ cwd: own });
+	const sources = async (folder: string) =>
+		(await findSkills(env, own, folder, context)).map(({ name, source }) => [name, source]);
+	assert.deepEqual(await sources(own), [
+		["a", "user"],
+		["b", "user"],
+	]);
+	assert.deepEqual(await sources(join(own, "app")), [
+		["c", "project"],
+		["b", "user"],
+	]);
+});
+
 it("names each loose file without a name by its own file name", async () => {
 	const at = join(home, "loose");
 	await skill(join(at, ".pi/skills/one.md"), "One.");

@@ -1,7 +1,18 @@
 // The agent's side. Pi's own `skills` prompt section is wrapped, so its switches and `@` mentions stay as they are.
 // Loaded skills live in a prompt section of this plugin's: Durable stores it with the conversation, so it survives a
 // worker restart without a store here.
-import { agentTool, arr, contribute, defineFacet, int, obj, opt, str, withTicks } from "@earendil-works/pi-roam/v1";
+import {
+	agentTool,
+	arr,
+	contribute,
+	defineFacet,
+	int,
+	obj,
+	oneOf,
+	opt,
+	str,
+	withTicks,
+} from "@earendil-works/pi-roam/v1";
 import { conversationKey, inputAuthor, saidParts } from "@earendil-works/pi-roam/v1/harness";
 import { SkillsKind } from "@earendil-works/pi-roam/v1/prompt";
 import {
@@ -28,7 +39,15 @@ import {
 } from "@earendil-works/pi-roam/v1/worker/harness";
 import { type Skill, SkillSearch } from "./contract.ts";
 import { configPlugin } from "./plugin.ts";
-import { autoloadSkill, hasSkill, namedSkills, searchSkills, skillBlock, skillsList } from "./src/skills.ts";
+import {
+	autoloadSkill,
+	firstOfName,
+	hasSkill,
+	namedSkills,
+	searchSkills,
+	skillBlock,
+	skillsList,
+} from "./src/skills.ts";
 
 type Context = Parameters<ExecutionEnv["readTextFile"]>[1];
 
@@ -55,7 +74,7 @@ export default defineFacet((host) =>
 			return nearest && withTicks(nearest.ref, "read");
 		};
 
-		/** The skills switched on where `conversation` works, the first of each name. */
+		/** The skills switched on where `conversation` works, project ones first, also several of one name. */
 		async function skillsFor(conversation: ConversationId, context: Context): Promise<Skill[]> {
 			const search = settings();
 			const own = holding.value?.things.get(SkillsKind.name)?.at(-1) as HeldThing<typeof SkillsKind> | undefined;
@@ -63,12 +82,8 @@ export default defineFacet((host) =>
 			const location = await harness.value?.location(conversationKey(conversation), context);
 			if (!search || !sources || !location) return [];
 			const found = await chord((ctx) => search.find(location, ctx), context);
-			const names = new Set(search.off.value);
-			return found.filter(({ name, source }) => {
-				if (names.has(name) || !sources[source].value) return false;
-				names.add(name);
-				return true;
-			});
+			const off = new Set(search.off.value);
+			return found.filter(({ name, source }) => !off.has(name) && sources[source].value);
 		}
 
 		/** The messages the coming request answers first: the inputs after the last answer or prompt change. */
@@ -103,7 +118,9 @@ export default defineFacet((host) =>
 				for (const name of namedSkills(said)) await load(skills.find((skill) => skill.name === name));
 				// An `@` mention brings its skill's block with it: the person chose, so nothing else loads.
 				if (search.list.value || texts(message.content).includes('<skill name="')) continue;
-				const open = skills.filter((skill) => !skill.mentionOnly && !hasSkill(text ?? "", skill));
+				// Nobody chose what loads here, so it is never a project's: that is text of whoever wrote the project.
+				const home = firstOfName(skills.filter(({ source }) => source === "user"));
+				const open = home.filter((skill) => !skill.mentionOnly && !hasSkill(text ?? "", skill));
 				await load(autoloadSkill(said, open), MAX_CHARS);
 			}
 			return text;
@@ -118,7 +135,7 @@ export default defineFacet((host) =>
 						render: async (input, context) => {
 							const search = settings();
 							if (!search) return section.render(input, context);
-							const skills = (await skillsFor(input.conversationId, context)).filter(
+							const skills = firstOfName(await skillsFor(input.conversationId, context)).filter(
 								(skill) => !skill.mentionOnly,
 							);
 							if (skills.length === 0) return undefined;
@@ -142,25 +159,33 @@ export default defineFacet((host) =>
 						parameters: obj({ queries: arr(str({ min: 1, max: 500 }), { min: 1, max: 10 }) }),
 						structuredOutputSchema: obj({
 							matches: arr(
-								obj({ name: str(), description: str(), path: str(), score: int(), content: opt(str()) }),
+								obj({
+									name: str(),
+									description: str(),
+									path: str(),
+									source: oneOf("user", "project"),
+									score: int(),
+									content: opt(str()),
+								}),
 							),
 						}),
 						replay: "safe",
 						execute: async ({ queries }, api, context) => {
 							const { env } = api;
 							if (!env) throw new Error("This conversation works on no machine, so it has no skills.");
-							const skills = (await skillsFor(api.conversationId, context)).filter(
+							const skills = firstOfName(await skillsFor(api.conversationId, context)).filter(
 								(skill) => !skill.mentionOnly,
 							);
 							const { ranked, best } = searchSkills(queries, skills);
 							const matches = await Promise.all(
 								ranked.slice(0, Math.max(MAX_RESULTS, best)).map(async ({ skill, score }, index) => {
-									const { name, description, path } = skill;
+									const { name, description, path, source } = skill;
 									const file = index < best ? await env.readTextFile(path, context) : undefined;
 									const content = file?.ok
 										? skillBlock(skill, file.value, Math.floor(MAX_CHARS / best))
 										: undefined;
-									return { name, description, path, score, ...(content === undefined ? {} : { content }) };
+									const shown = { name, description, path, source, score };
+									return content === undefined ? shown : { ...shown, content };
 								}),
 							);
 							return answered({ matches });

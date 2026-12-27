@@ -43,7 +43,10 @@ export async function findSkills(env: ExecutionEnv, home: string, folder: string
 		return joined.value;
 	};
 	const userAgents = await join(home, ".agents", "skills");
-	const roots: Root[] = [{ path: await join(folder, ".pi", "skills"), source: "project", loose: "top" }];
+	const own = await join(folder, ".pi", "skills");
+	// Whoever works in the home folder itself has no project there.
+	const ownSource = own === (await join(home, ".pi", "skills")) ? "user" : "project";
+	const roots: Root[] = [{ path: own, source: ownSource, loose: "top" }];
 	for (let at = folder; ; ) {
 		const path = await join(at, ".agents", "skills");
 		if (path !== userAgents) roots.push({ path, source: "project", loose: "below" });

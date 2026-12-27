@@ -8,8 +8,9 @@ A Pi Roam plugin that keeps the skills list out of the agents' prompt. It ports 
 - **Hides the list.** The prompt gets one short hint in place of every skill's name and description.
 - **Search.** Agents find skills by words or by name with `beowulf__config__skills__search({ queries })`. The best match
   of each query comes with its text.
-- **Loads a clear match.** When at least two words of your message match a skill, one of them in its name, that skill
-  loads by itself.
+- **Loads a clear match.** When at least two words of your message match a home folder skill, one of them in its name,
+  that skill loads by itself. A project's skills never do, also not in your own projects: they are text of whoever wrote
+  the project. Ask for one with `/skill:name`, or let the agent find it with its search.
 - **`/skill:name`** anywhere in a message loads that skill, except inside a fenced code block or in a message that
   starts with another `/` command.
 - **One switch per skill.** A skill switched off is left out of the list, the search and `/skill:name`.
@@ -29,7 +30,9 @@ On the machine the conversation works on:
 - project: `.pi/skills` in the working folder; `.agents/skills` there and in each folder above it, up to the git root
 - home: `~/.config/pi/skills`, `~/.pi/agent/skills`, `~/.agents/skills`
 
-The first skill of a name counts. A skill without a `name` has its folder's, a loose `.md` file its own. One with `disable-model-invocation: true` loads only by `/skill:name`.
+The first skill of a name counts, so a project's comes before the home folder's in the search and for `/skill:name`; what
+loads by itself is the home folder's. When agents work in the home folder itself, its skills are home ones. A skill without
+a `name` has its folder's, a loose `.md` file its own. One with `disable-model-invocation: true` loads only by `/skill:name`.
 
 ## Limits
 

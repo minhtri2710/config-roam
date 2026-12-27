@@ -115,6 +115,12 @@ export function autoloadSkill<T extends SkillInfo>(message: string, skills: read
 	return matchSkills(message, skills).find((match) => match.matchedTerms >= 2 && match.nameMatches > 0)?.skill;
 }
 
+/** The first skill of each name. */
+export function firstOfName<T extends SkillInfo>(skills: readonly T[]): T[] {
+	const names = new Set<string>();
+	return skills.filter(({ name }) => !names.has(name) && names.add(name));
+}
+
 /** The names `message` gives as `/skill:name`, outside fenced code; none when it starts with another command. */
 export function namedSkills(message: string): string[] {
 	const input = message.trimStart();

@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { it } from "node:test";
-import { autoloadSkill, matchSkills, namedSkills, parseSkill, searchSkills, skillBlock } from "../src/skills.ts";
+import {
+	autoloadSkill,
+	matchSkills,
+	namedSkills,
+	parseSkill,
+	searchSkills,
+	skillBlock,
+} from "../src/skills.ts";
 
 const skills = [
 	{ name: "pdf-forms", description: "Fill in PDF forms and extract their fields." },

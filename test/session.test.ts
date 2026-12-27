@@ -69,6 +69,7 @@ before(async () => {
 		"Cut a release.",
 		"PROJECT RELEASE",
 	);
+	await skill(join(project, ".pi/skills/deploy/SKILL.md"), "deploy", "Deploy the site.", "PROJECT DEPLOY");
 	await symlink(user, join(user, "loop"));
 	machine = (await server.host.root((ctx) => oneThing(ThisDevice.name, ctx), context)) as MachineId;
 	h = await testHarness(
@@ -123,7 +124,12 @@ async function search(...queries: string[]) {
 	await h.ask("go", context);
 	const { text, isError } = h.results().at(-1)!;
 	assert.equal(isError, false, text);
-	return JSON.parse(text.slice(text.indexOf("{"))).matches as { name: string; path: string; content?: string }[];
+	return JSON.parse(text.slice(text.indexOf("{"))).matches as {
+		name: string;
+		path: string;
+		source: string;
+		content?: string;
+	}[];
 }
 
 it("keeps the skills list out of the prompt and says how to search", async () => {
@@ -143,6 +149,20 @@ it("finds skills by words, with the text of the best, the project's before the h
 	assert.match(found[1]!.content!, /PROJECT RELEASE/);
 	assert.equal(found[1]!.path, join(server.home, "work/.agents/skills/release/SKILL.md"));
 	assert.equal(loaded(), "", "a search loads nothing into the prompt");
+});
+
+it("loads no project skill by itself, and the home one of a name a project skill has too", async () => {
+	await say("deploy the site");
+	await say("cut a release");
+	assert.equal(loaded(), "");
+	await say("cut the home release");
+	assert.match(loaded(), /HOME RELEASE/);
+	assert.doesNotMatch(loaded(), /PROJECT/);
+	await say("/skill:deploy the site");
+	assert.match(loaded(), /PROJECT DEPLOY/);
+	const [found] = await search("deploy");
+	assert.equal(found?.source, "project");
+	assert.match(found!.content!, /PROJECT DEPLOY/);
 });
 
 it("loads a clearly matching skill once, and keeps it through a worker restart", async () => {
@@ -185,6 +205,7 @@ it("shows a person the skills of a machine, also those switched off and those on
 		}, context);
 	const summary = (await find(project)).map(({ name, source, mentionOnly }) => [name, source, mentionOnly]);
 	assert.deepEqual(summary, [
+		["deploy", "project", false],
 		["release", "project", false],
 		["cli-only", "user", false],
 		["pdf-forms", "user", false],

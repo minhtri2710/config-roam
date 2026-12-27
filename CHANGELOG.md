@@ -8,6 +8,9 @@
 - Fixed: a long skill could be cut in the middle of a character.
 - Fixed: a link in a skills folder could make each request read a whole disk. What is read there now has limits.
 - Fixed: loose `.md` skills without a name were all called `skills`, so only one counted. Each has its file's name now.
+- Changed: a project's skills no longer load by themselves, also not in your own projects. Use `/skill:name` or the
+  search. A project's skill no longer keeps the home folder's of the same name from loading by itself, and the search
+  says where each skill comes from.
 
 ## [0.1.0]
 
