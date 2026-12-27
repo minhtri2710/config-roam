@@ -140,9 +140,12 @@ export function namedSkills(message: string): string[] {
 const escaped = (value: string) =>
 	value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
 
+/** The tags around a skill's text, which that text may not open or close itself. */
+const FRAME = /<(?=\/?(?:skill|loaded_skills)[\s>])/gi;
+
 /** The block a skill's text reaches the agent in, cut at `max` characters. */
 export function skillBlock({ name, path }: Pick<Skill, "name" | "path">, text: string, max = Infinity): string {
-	const { body } = split(text);
+	const body = split(text).body.replace(FRAME, "&lt;");
 	const shown =
 		body.length <= max
 			? body

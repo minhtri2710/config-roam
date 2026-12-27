@@ -11,6 +11,7 @@
 - Changed: a project's skills no longer load by themselves, also not in your own projects. Use `/skill:name` or the
   search. A project's skill no longer keeps the home folder's of the same name from loading by itself, and the search
   says where each skill comes from.
+- Fixed: a skill's text could close its own block in the prompt and open another.
 
 ## [0.1.0]
 
