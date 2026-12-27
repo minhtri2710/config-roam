@@ -5,7 +5,7 @@ export const messages = configPlugin.messages({
 		kindTitle: "Skill search",
 		tickRead: "See and search the skills",
 		tickEdit: "Switch skills on and off",
-		note: "Agents search for skills instead of reading the whole list in every prompt. A skill that clearly matches a message loads by itself. /skill:name in a message loads that one.",
+		note: "Agents search for skills instead of reading the whole list in every prompt. A home folder skill that clearly matches a message loads by itself, a project's never does. /skill:name in a message loads that one.",
 		list: "Show the skills list in the prompt",
 		listLine: "On: agents see every skill's name and description, and none loads by itself.",
 		skills: "Skills",
