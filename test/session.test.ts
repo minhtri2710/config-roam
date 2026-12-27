@@ -15,6 +15,7 @@ import {
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
 import { type MachineId, ThisDevice } from "@earendil-works/pi-roam/v1/environments";
+import type { MentionTypeName } from "@earendil-works/pi-roam/v1/mentions";
 import { OneThing, Things } from "@earendil-works/pi-roam/v1/server";
 import {
 	builtInPlugin,
@@ -163,6 +164,39 @@ it("loads no project skill by itself, and the home one of a name a project skill
 	const [found] = await search("deploy");
 	assert.equal(found?.source, "project");
 	assert.match(found!.content!, /PROJECT DEPLOY/);
+});
+
+it("loads nothing by itself beside a skill picked with @", async () => {
+	h.respond([fauxAssistantMessage("ok")]);
+	const said = "@release then fill in this pdf form";
+	const block = '<skill name="release" location="/r">\nPICKED\n</skill>';
+	const mention = { type: "pi.prompt.skill" as MentionTypeName, subject: { name: "release" }, label: "release" };
+	const harness = await h.harness(context);
+	const id = await harness.submit(
+		undefined,
+		{
+			text: said,
+			requestId: "picked",
+			author: { kind: "person", person: (await owner(server, context)).person, name: "Owner" },
+			mentions: async () => ({
+				text: said,
+				mentions: [
+					{
+						mention: { ...mention, at: 0, end: 8, outcome: "expanded" },
+						content: [{ type: "text", text: block }],
+					},
+				],
+			}),
+		},
+		context,
+	);
+	await (await harness.durable.submission(id, context))!.wait(context);
+	assert.doesNotMatch(loaded(), /PDF BODY/);
+});
+
+it("loads a clear match also when the message quotes a skill's block", async () => {
+	await say('What does <skill name="x"> mean? Then fill in this pdf form.');
+	assert.match(loaded(), /PDF BODY/);
 });
 
 it("loads a clearly matching skill once, and keeps it through a worker restart", async () => {

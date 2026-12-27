@@ -13,7 +13,7 @@ import {
 	str,
 	withTicks,
 } from "@earendil-works/pi-roam/v1";
-import { conversationKey, inputAuthor, saidParts } from "@earendil-works/pi-roam/v1/harness";
+import { conversationKey, inputAuthor, inputMentions, saidParts } from "@earendil-works/pi-roam/v1/harness";
 import { SkillsKind } from "@earendil-works/pi-roam/v1/prompt";
 import {
 	AssistantEntry,
@@ -53,6 +53,8 @@ type Context = Parameters<ExecutionEnv["readTextFile"]>[1];
 
 const SEARCH = agentTool(SkillSearch.name, "search");
 const LOADED = "loaded_skills";
+/** Pi's mention type of a skill picked with `@`. */
+const SKILL_MENTION = "pi.prompt.skill";
 /** The most characters of skill text one search returns, and of a skill that loads by itself. */
 const MAX_CHARS = 24_000;
 const MAX_RESULTS = 8;
@@ -111,13 +113,15 @@ export default defineFacet((host) =>
 				if (author?.kind !== "person" && !(author?.kind === "conversation" && author.main)) continue;
 				const message = entry.model?.[0];
 				if (message?.role !== "user" || typeof message.content === "string") continue;
-				const texts = (parts: typeof message.content) =>
-					parts.flatMap((part) => (part.type === "text" ? [part.text] : [])).join("\n");
-				const said = texts([...saidParts(message.content, entry)]);
+				const said = saidParts(message.content, entry)
+					.flatMap((part) => (part.type === "text" ? [part.text] : []))
+					.join("\n");
 				skills ??= await skillsFor(conversationId, context);
 				for (const name of namedSkills(said)) await load(skills.find((skill) => skill.name === name));
 				// An `@` mention brings its skill's block with it: the person chose, so nothing else loads.
-				if (search.list.value || texts(message.content).includes('<skill name="')) continue;
+				const mentions = inputMentions(entry);
+				if (search.list.value || mentions.some(({ type, blocks }) => type === SKILL_MENTION && blocks > 0))
+					continue;
 				// Nobody chose what loads here, so it is never a project's: that is text of whoever wrote the project.
 				const home = firstOfName(skills.filter(({ source }) => source === "user"));
 				const open = home.filter((skill) => !skill.mentionOnly && !hasSkill(text ?? "", skill));

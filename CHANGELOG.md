@@ -13,6 +13,7 @@
   says where each skill comes from.
 - Fixed: a skill's text could close its own block in the prompt and open another.
 - Fixed: `/skill:v1.2` was read as `v1`.
+- Fixed: a message that quotes `<skill name="` kept a clear match from loading.
 
 ## [0.1.0]
 
