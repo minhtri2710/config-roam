@@ -67,3 +67,41 @@ it("keeps a skill under each name its links give it, in name order", async () =>
 		["a", "inner", "skills", "z"],
 	);
 });
+
+it("reads a bounded part of a huge folder, and still every other skills folder", { timeout: 60_000 }, async () => {
+	const at = join(home, "huge");
+	const big = join(at, "big");
+	for (let n = 0; n < 1_500; n++) await mkdir(join(big, "many", String(n)), { recursive: true });
+	await skill(join(big, "early/SKILL.md"), "Early.");
+	await skill(join(big, "long/SKILL.md"), "x".repeat(600_000));
+	await skill(join(big, "1/2/3/4/5/6/7/8/9/deep/SKILL.md"), "Deep.");
+	await mkdir(join(at, ".agents/skills"), { recursive: true });
+	await symlink(big, join(at, ".agents/skills/link"));
+	await skill(join(at, "own/.agents/skills/mine/SKILL.md"), "Mine.");
+	const env = new NodeExecutionEnv({ cwd: home });
+	const list = env.listDir.bind(env);
+	const read = env.readTextFile.bind(env);
+	const count = { folders: 0, now: 0, most: 0, characters: 0 };
+	env.listDir = async (...args) => {
+		count.folders++;
+		count.most = Math.max(count.most, ++count.now);
+		try {
+			return await list(...args);
+		} finally {
+			count.now--;
+		}
+	};
+	env.readTextFile = async (...args) => {
+		const text = await read(...args);
+		if (text.ok) count.characters += text.value.length;
+		return text;
+	};
+	const found = await findSkills(env, home, join(at, "own"), context);
+	assert.deepEqual(
+		found.map(({ name }) => name),
+		["mine", "early"],
+	);
+	assert.ok(count.folders < 1_100, `${count.folders} folders read`);
+	assert.ok(count.most < 200, `${count.most} folders read at once`);
+	assert.ok(count.characters < 10_000, `${count.characters} characters read`);
+});

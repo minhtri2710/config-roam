@@ -6,6 +6,7 @@
 - Fixed: skill folders with many links to each other took very long to look through. Each is now read once.
 - Fixed: the settings page showed the skills of the folder before while it looked in a new one.
 - Fixed: a long skill could be cut in the middle of a character.
+- Fixed: a link in a skills folder could make each request read a whole disk. What is read there now has limits.
 
 ## [0.1.0]
 

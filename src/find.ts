@@ -7,6 +7,20 @@ import { parseSkill } from "./skills.ts";
 /** `loose`: where `.md` files without a folder count, in Pi's folders at the top, in `.agents/skills` below it. */
 type Root = { path: string; source: Skill["source"]; loose: "top" | "below" };
 
+/** What one skills folder may cost, whatever its links lead to: the rest is left out, the deepest first. */
+const MAX_FOLDERS = 1_000;
+const MAX_FILES = 1_000;
+const MAX_BYTES = 256 * 1024;
+/** How many folders, links or files are read at once. */
+const AT_ONCE = 32;
+
+async function inTurns<T, R>(items: readonly T[], run: (item: T) => Promise<R>): Promise<R[]> {
+	const results: R[] = [];
+	for (let at = 0; at < items.length; at += AT_ONCE)
+		results.push(...(await Promise.all(items.slice(at, at + AT_ONCE).map(run))));
+	return results;
+}
+
 /** A folder looked into: its skill files and the folders in it, in name order. */
 type Folder = { path: string; holds: (string | Folder)[] };
 
@@ -54,14 +68,14 @@ export async function findSkills(env: ExecutionEnv, home: string, folder: string
 		const real = present(await env.canonicalPath(dir, context));
 		if (real === undefined) return undefined;
 		const listed = present(await env.listDir(dir, context)) ?? [];
-		const entries = await Promise.all(
-			listed
-				.toSorted((a, b) => (a.name < b.name ? -1 : 1))
-				.map(async ({ name, path, kind }) => {
-					if (kind !== "symlink") return { name, path, kind };
-					const target = present(await env.canonicalPath(path, context));
-					return { name, path, kind: target && present(await env.fileInfo(target, context))?.kind };
-				}),
+		const entries = await inTurns(
+			listed.toSorted((a, b) => (a.name < b.name ? -1 : 1)),
+			async ({ name, path, kind, size }) => {
+				if (kind !== "symlink") return { name, path, kind, size };
+				const target = present(await env.canonicalPath(path, context));
+				const info = target === undefined ? undefined : present(await env.fileInfo(target, context));
+				return { name, path, kind: info?.kind, size: info?.size ?? 0 };
+			},
 		);
 		return { real, entries };
 	}
@@ -70,23 +84,28 @@ export async function findSkills(env: ExecutionEnv, home: string, folder: string
 	async function filesIn(root: string, loose: Root["loose"]): Promise<string[]> {
 		const top: Folder = { path: root, holds: [] };
 		const seen = new Set<string>();
+		let folders = 1;
+		let files = 0;
 		for (let level = [top]; level.length > 0; ) {
 			const looseHere = loose === (level[0] === top ? "top" : "below");
-			const looks = await Promise.all(level.map(({ path }) => look(path)));
+			const looks = await inTurns(level, ({ path }) => look(path));
 			const next: Folder[] = [];
 			for (const [index, { holds }] of level.entries()) {
 				const looked = looks[index];
 				const own = looked?.entries.find(({ name, kind }) => name === "SKILL.md" && kind === "file");
-				if (own) holds.push(own.path);
+				if (own && own.size <= MAX_BYTES && files++ < MAX_FILES) holds.push(own.path);
 				if (!looked || own || seen.has(looked.real)) continue;
 				seen.add(looked.real);
-				for (const { name, path, kind } of looked.entries) {
+				for (const { name, path, kind, size } of looked.entries) {
 					if (name.startsWith(".") || name === "node_modules") continue;
 					if (kind === "directory") {
+						if (folders++ >= MAX_FOLDERS) continue;
 						const below: Folder = { path, holds: [] };
 						holds.push(below);
 						next.push(below);
-					} else if (looseHere && kind === "file" && name.endsWith(".md")) holds.push(path);
+					} else if (looseHere && kind === "file" && name.endsWith(".md") && size <= MAX_BYTES) {
+						if (files++ < MAX_FILES) holds.push(path);
+					}
 				}
 			}
 			level = next;
@@ -94,16 +113,14 @@ export async function findSkills(env: ExecutionEnv, home: string, folder: string
 		return filesOf(top);
 	}
 
-	const found = await Promise.all(
-		roots.map(async ({ path, source, loose }) =>
-			Promise.all(
-				(await filesIn(path, loose)).map(async (file): Promise<Skill[]> => {
-					const text = present(await env.readTextFile(file, context));
-					const skill = text === undefined ? undefined : parseSkill(text, file);
-					return skill === undefined ? [] : [{ ...skill, path: file, source }];
-				}),
-			),
-		),
-	);
-	return found.flat(2);
+	const found: Skill[][] = [];
+	for (const { path, source, loose } of roots)
+		found.push(
+			...(await inTurns(await filesIn(path, loose), async (file): Promise<Skill[]> => {
+				const text = present(await env.readTextFile(file, context));
+				const skill = text === undefined ? undefined : parseSkill(text, file);
+				return skill === undefined ? [] : [{ ...skill, path: file, source }];
+			})),
+		);
+	return found.flat();
 }

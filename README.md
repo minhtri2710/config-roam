@@ -38,7 +38,8 @@ The first skill of a name counts. One with `disable-model-invocation: true` load
 - Switches go by name: two skills with one name share a switch.
 - Picking a skill with `@` is Pi's own feature. This plugin's switches don't change it, and it doesn't offer skills from
   `~/.pi/agent/skills`.
-- Skill files are looked up again for each request, so a very large skills folder costs time.
+- Skill files are looked up again for each request, so a very large skills folder costs time. In each skills folder at
+  most 1,000 folders and 1,000 skill files are read, the deepest left out first, and no file over 256 KB.
 - Only simple frontmatter is read: `name`, `description` and `disable-model-invocation` at the top level.
 
 ## What differs from pi-skills
