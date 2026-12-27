@@ -13,7 +13,7 @@ const STOP_WORDS = new Set([
 ]);
 
 /** A `/skill:name` token: at the start of the text, or after whitespace or an opening bracket. */
-const SKILL_TOKEN = /(?<![^\s([{<])\/skill:([\p{L}\p{N}_-]+)/gu;
+const SKILL_TOKEN = /(?<![^\s([{<])\/skill:([\p{L}\p{N}_-]+(?:\.[\p{L}\p{N}_-]+)*)/gu;
 
 const FRONTMATTER = /^---[ \t]*\n([\s\S]*?)\n---[ \t]*(?:\n|$)/;
 

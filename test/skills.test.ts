@@ -63,6 +63,7 @@ it("finds /skill:name anywhere but in code, paths and other commands", () => {
 		"design",
 		"pdf-forms",
 	]);
+	assert.deepEqual(namedSkills("/skill:v1.2, then /skill:design."), ["v1.2", "design"]);
 	assert.deepEqual(namedSkills("see docs/skill:design"), []);
 	assert.deepEqual(namedSkills("/template /skill:design"), []);
 	assert.deepEqual(namedSkills("```\n/skill:design\n```\nthen /skill:pdf-forms"), ["pdf-forms"]);

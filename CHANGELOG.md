@@ -12,6 +12,7 @@
   search. A project's skill no longer keeps the home folder's of the same name from loading by itself, and the search
   says where each skill comes from.
 - Fixed: a skill's text could close its own block in the prompt and open another.
+- Fixed: `/skill:v1.2` was read as `v1`.
 
 ## [0.1.0]
 
