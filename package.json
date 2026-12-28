@@ -1,6 +1,10 @@
 {
 	"name": "config-roam",
 	"version": "0.1.0",
+	"description": "Keeps the skills list out of the prompt: agents search for skills, a clearly matching one loads by itself, and single skills can be switched off.",
+	"keywords": [
+		"pi-roam-plugin"
+	],
 	"private": true,
 	"type": "module",
 	"license": "MIT",
